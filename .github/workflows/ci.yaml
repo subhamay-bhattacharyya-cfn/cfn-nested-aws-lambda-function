@@ -1,10 +1,11 @@
 name: CI Build Workflow
-description: CI Build Workflow for CloudFormation Lambda Function run by {{ github.actor }}
+description: CI Build Workflow for Lambda Function run by {{ github.actor }}
 
 on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - feature/**
       - bug/**
     paths:

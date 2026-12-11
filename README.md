@@ -1,19 +1,21 @@
 # CloudFormation Nested Stack Template : Lambda Function
 
 <!-- Row 1: Status - Most Important -->
-[![Release](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/actions/workflows/release.yaml/badge.svg)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)&nbsp;[![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-blue?logo=github)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)&nbsp;[![Issues](https://img.shields.io/github/issues/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/issues)&nbsp;[![Last Commit](https://img.shields.io/github/last-commit/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/commits)
+[![Release](https://img.shields.io/github/v/release/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function?label=Release)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/releases)&nbsp;[![Release Workflow](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/actions/workflows/ci.yaml/badge.svg)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/actions/workflows/ci.yaml)&nbsp;[![Issues](https://img.shields.io/github/issues/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/issues)&nbsp;[![Last Commit](https://img.shields.io/github/last-commit/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/commits)
 
 <!-- Row 2: Code Quality -->
-[![Top Language](https://img.shields.io/github/languages/top/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)&nbsp;[![Commits](https://img.shields.io/github/commit-activity/t/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/commits)
+[![Top Language](https://img.shields.io/badge/Languages-Python%20%7C%20YAML-blue)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)&nbsp;[![Commits](https://img.shields.io/github/commit-activity/t/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/commits)
 
 <!-- Row 3: Tech Stack -->
-[![CloudFormation](https://img.shields.io/badge/CloudFormation-IaC-orange?logo=amazon&logoColor=white)](https://aws.amazon.com/cloudformation/)&nbsp;[![Lambda](https://img.shields.io/badge/Lambda-Compute-FF9900?logo=amazon&logoColor=white)](https://aws.amazon.com/lambda/)&nbsp;[![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=anthropic&logoColor=white)](https://claude.ai/)
+[![CloudFormation](https://img.shields.io/badge/CloudFormation-IaC-orange?logo=amazonaws&logoColor=white)](https://aws.amazon.com/cloudformation/)&nbsp;[![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=anthropic&logoColor=white)](https://claude.ai/)
 
 <!-- Row 4: Repository Info -->
 [![Files](https://img.shields.io/github/directory-file-count/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)&nbsp;[![Repo Size](https://img.shields.io/github/repo-size/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)&nbsp;[![Release Date](https://img.shields.io/github/release-date/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-lambda-function/releases)
 
 <!-- Row 5: Custom Metrics -->
 [![Custom Endpoint](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/bsubhamay/26af28965bb1fafbf0d0cdfc4e443c26/raw/cfn-nested-aws-lambda-function.json)](https://gist.github.com/subhamay-bhattacharyya/26af28965bb1fafbf0d0cdfc4e443c26)
+
+---
 
 This repository contains a reusable CloudFormation nested stack template for deploying AWS Lambda functions with flexible configuration, security best practices, and support for advanced features like VPC integration, DLQ, and Lambda Layers.
 
@@ -73,7 +75,7 @@ The template is stored in this repository and should be uploaded to an S3 bucket
 ### Basic Configuration
 
 | Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
+| ----------- | ------ | --------- | ------------- |
 | `ProjectName` | String | `proj-ztc` | Project name prefix (lowercase, alphanumeric, hyphens only) |
 | `LambdaFunctionBaseName` | String | `lambda-function` | Base name for Lambda function |
 | `Environment` | String | `devl` | Deployment environment (devl, stag, prod) |
@@ -82,7 +84,7 @@ The template is stored in this repository and should be uploaded to an S3 bucket
 ### Runtime Configuration
 
 | Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
+| ----------- | ------ | --------- | ------------- |
 | `Runtime` | String | `python3.12` | Lambda runtime (python3.13, python3.12, nodejs24.x, nodejs20.x) |
 | `Handler` | String | `index.handler` | Function handler (e.g., lambda_function.lambda_handler) |
 | `MemorySize` | Number | `128` | Memory allocation in MB (128-10240) |
@@ -91,7 +93,7 @@ The template is stored in this repository and should be uploaded to an S3 bucket
 ### Code Deployment
 
 | Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
+| ----------- | ------ | --------- | ------------- |
 | `S3Bucket` | String | `` | S3 bucket with Lambda code (leave empty for boilerplate code) |
 | `S3Key` | String | `` | S3 key for Lambda code zip file |
 | `S3ObjectVersion` | String | `` | Optional S3 object version ID |
@@ -100,7 +102,7 @@ The template is stored in this repository and should be uploaded to an S3 bucket
 ### Environment & Logging
 
 | Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
+| ----------- | ------ | --------- | ------------- |
 | `EnvironmentNameValue` | String | `development` | Value for ENVIRONMENT variable |
 | `LogLevelValue` | String | `INFO` | Value for LOG_LEVEL variable (DEBUG, INFO, WARN, ERROR) |
 | `DynamoDBTableName` | String | `` | DynamoDB table name (optional, for DYNAMODB_TABLE env var) |
@@ -109,7 +111,7 @@ The template is stored in this repository and should be uploaded to an S3 bucket
 ### Advanced Configuration
 
 | Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
+| ----------- | ------ | --------- | ------------- |
 | `ReservedConcurrentExecutions` | Number | `-1` | Reserved concurrency (-1 = no reservation) |
 | `EphemeralStorage` | Number | `512` | Ephemeral storage in MB (512-10240) |
 | `LambdaLayerArns` | CommaDelimitedList | `` | Lambda Layer ARNs to attach (comma-delimited) |
@@ -125,7 +127,7 @@ The template is stored in this repository and should be uploaded to an S3 bucket
 The Kinesis event source mapping is created only when a stream is available, either created by this stack or provided by ARN. With the defaults, the mapping is skipped. Set `CreateKinesisStream=true` only when this stack should create the stream.
 
 | Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
+| ----------- | ------ | --------- | ------------- |
 | `CreateKinesisStream` | String | `false` | Create a Kinesis Data Stream in this stack (true/false). Takes precedence over `KinesisStreamArn` |
 | `KinesisStreamArn` | String | `arn:aws:kinesis:us-east-1:123456789012:stream/placeholder` | ARN of an existing Kinesis stream to use as the event source (used when `CreateKinesisStream=false`; the placeholder skips the mapping) |
 | `KinesisShardCount` | Number | `1` | Shard count for the stream created by this stack |
@@ -142,7 +144,7 @@ When `CreateKinesisStream=true`, the stack creates the stream named `{ProjectNam
 The SQS event source mapping is created only when a queue is available, either created by this stack or provided by ARN. To skip it, leave `CreateSqsQueue=false` and `SqsQueueArn` at its placeholder default.
 
 | Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
+| ----------- | ------ | --------- | ------------- |
 | `CreateSqsQueue` | String | `false` | Create an SQS queue in this stack (true/false). Takes precedence over `SqsQueueArn` |
 | `SqsQueueArn` | String | `arn:aws:sqs:us-east-1:123456789012:placeholder` | ARN of an existing SQS queue to use as the event source (used when `CreateSqsQueue=false`; the placeholder skips the mapping) |
 | `SqsVisibilityTimeout` | Number | `180` | Visibility timeout in seconds for the created queue (0-43,200). Must be greater than or equal to `Timeout` |
@@ -153,7 +155,7 @@ The event source mapping uses a 5-second batching window and `ReportBatchItemFai
 ## Outputs
 
 | Output | Description |
-|--------|-------------|
+| -------- | ------------- |
 | `FunctionName` | Name of the Lambda function |
 | `FunctionArn` | ARN of the Lambda function |
 | `KinesisStreamArn` | ARN of the Kinesis stream created by this stack (only when `CreateKinesisStream=true`) |
@@ -224,6 +226,7 @@ Lambda function names follow this pattern:
 ```
 
 **Examples:**
+
 - `proj-ztc-data-processor-devl-us-east-1` (standard)
 - `proj-ztc-data-processor-devl-us-east-1-ci-123` (with CI suffix)
 
@@ -236,6 +239,7 @@ Prerequisites depend on whether you're using CI/CD deployments or production dep
 ### For CI/CD Deployments (with CiSuffix)
 
 ✅ **No external resources needed!**
+
 - IAM role is auto-created with basic Lambda permissions
 - CloudWatch Log Group can be auto-created or provided externally
 
@@ -369,6 +373,7 @@ aws cloudformation deploy \
 ```
 
 The template will:
+
 - Auto-create an IAM role with basic Lambda permissions
 - Use inline boilerplate code (since S3Bucket is empty)
 - Function name: `myapp-processor-devl-us-east-1-ci-build-123`
@@ -392,7 +397,8 @@ aws cloudformation deploy \
     IAMRoleArn=arn:aws:iam::123456789012:role/lambda-execution-role
 ```
 
-**Important:** 
+**Important:**
+
 - When `CiSuffix` is NOT provided, `IAMRoleArn` is required and must point to your actual IAM role
 - The default value (`arn:aws:iam::123456789012:role/lambda-execution-role`) is a placeholder and must be overridden
 - Deployment will use the external IAM role and inline boilerplate code
@@ -436,11 +442,13 @@ aws cloudformation deploy \
 ## Troubleshooting
 
 ### Lambda Won't Deploy
+
 - Verify IAM role ARN is correct: `aws iam get-role --role-name your-role`
 - Check CloudWatch Log Group exists: `aws logs describe-log-groups --log-group-name-prefix /aws/lambda/`
 - Validate template: `aws cloudformation validate-template --template-body file://template.yaml`
 
 ### Function Not Invoking S3 Code
+
 - Verify S3 bucket and key exist: `aws s3 ls s3://bucket/key`
 - Check S3 object permissions: `aws s3api head-object --bucket bucket --key key`
 - Ensure IAM role has S3 read permissions
@@ -461,6 +469,7 @@ aws cloudformation deploy \
 - Messages that keep failing stay on the queue until they expire, because there is no dead-letter queue
 
 ### VPC Connection Issues
+
 - Verify subnets and security groups exist in same VPC
 - Check security group allows necessary outbound traffic
 - For database access, ensure VPC endpoints or NAT gateway configured

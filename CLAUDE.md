@@ -10,7 +10,7 @@ This is a **CloudFormation template repository** that provides a reusable nested
 
 - Nested CloudFormation template for Lambda function deployment (referenced via `TemplateURL`)
 - Dual deployment modes: S3-based code OR inline boilerplate code
-- Support for Python (3.12, 3.13) and Node.js (20.x, 24.x) runtimes
+- Support for Python (3.12, 3.13) and Node.js (24.x) runtimes
 - Configurable memory, timeout, VPC integration, and concurrency
 - CloudWatch Logs integration with external log group management
 - Dead Letter Queue (DLQ) support for async invocations
@@ -117,9 +117,9 @@ The template supports two ways to provide Lambda function code:
 
 2. **Inline Mode (Quick Start)** — Boilerplate code in template
    - Leave `S3Bucket` empty
-   - Uses default "Hello World" Python function
+   - Uses the Python boilerplate in the `InlineCode` parameter (`process_event()` business logic and a `handler(event, context)` entry point)
+   - CloudFormation writes inline code to `index.py`, so inline mode requires `Handler=index.handler`
    - For testing, prototypes, or quick deployments
-   - Code: `def lambda_handler(event, context): return {'statusCode': 200, 'body': 'Hello World'}`
 
 ### CommaDelimitedList Parameters
 
@@ -214,11 +214,15 @@ This separation provides:
 
 **Key inputs:**
 
-- `ProjectName` (default: `proj-ztc`): Project prefix
+- `ProjectName` (default: `cfn-nested`): Project prefix
 - `LambdaFunctionBaseName` (default: `lambda-function`): Base function name
-- `Environment`: Environment label (devl, stag, prod)
+- `LambdaFunctionDescription` (optional, default empty, max 256 characters): Function description; omitted when empty
+- `Environment`: Environment label (devl, test, prod)
 - `CiSuffix` (optional): Suffix for CI/CD deployments (appended to function name; ignored if auto-creating role)
-- `Runtime`: Lambda runtime (python3.13, python3.12, nodejs24.x, nodejs20.x)
+- `Runtime`: Lambda runtime (python3.13, python3.12, nodejs24.x)
+- `Handler` (default: `lambda_function.handler`): Entry point; must be `index.handler` for inline code
+- `InlineCode`: Python boilerplate used when `S3Bucket` is empty
+- `CustomNameValue` (optional): Value for the `CUSTOM` environment variable; omitted when empty
 - `S3Bucket` / `S3Key`: Code location (leave empty for inline boilerplate)
 - `LambdaLogGroup`: External CloudWatch Log Group name (optional)
 - `IAMRoleArn` (default: placeholder): External IAM role ARN for Lambda execution (required if no CiSuffix; must be overridden with actual role ARN)
@@ -240,8 +244,9 @@ This separation provides:
 - Reserved concurrent execution limits
 - Optional Kinesis event source mapping (see Kinesis Event Source above)
 - Optional SQS event source mapping (see SQS Event Source above)
-- Environment variables (ENVIRONMENT, LOG_LEVEL, DYNAMODB_TABLE)
+- Environment variables (ENVIRONMENT, LOG_LEVEL, and CUSTOM when `CustomNameValue` is set)
 - JSON structured logging to CloudWatch
+- `AWS::CloudFormation::Interface` metadata groups every parameter into labeled sections in the console
 
 ### `cloudformation/lambda-parameters-*.json`
 
@@ -388,10 +393,11 @@ Only commits to `main` trigger releases. Feature branches use this format but re
 
 1. **Edit the template YAML** in `cloudformation/template.yaml`
 2. **Update parameter files** in `cloudformation/lambda-parameters-*.json` if new parameters added
-3. **Test locally** with `aws cloudformation validate-template`
-4. **Create a PR** with conventional commit message (e.g., `feat: add memory size parameter`)
-5. **CI validates and deploys** to dev environment automatically
-6. **Merge to main** → release workflow creates version tag and GitHub release
+3. **Update the `AWS::CloudFormation::Interface` metadata** at the top of `template.yaml` (`ParameterGroups` and `ParameterLabels`) so every new parameter appears in a group and has a label
+4. **Test locally** with `aws cloudformation validate-template`
+5. **Create a PR** with conventional commit message (e.g., `feat: add memory size parameter`)
+6. **CI validates and deploys** to dev environment automatically
+7. **Merge to main** → release workflow creates version tag and GitHub release
 
 ## Guidelines for Working with This Template
 
@@ -441,7 +447,7 @@ Main branch is the release branch. Feature work branches from here and merges ba
 1. **Single Template File**: All Lambda configuration in one `template.yaml` for easier maintenance
 2. **Hybrid IAM Role Management**: Auto-create roles for CI/CD (with CiSuffix), externally-manage for production (without CiSuffix)
 3. **Dual Deployment Modes**: Support both S3-based and inline boilerplate code for flexibility
-4. **Python/Node.js Only**: Limited runtimes to most commonly-used (Python 3.12/3.13, Node.js 20.x/24.x)
+4. **Python/Node.js Only**: Limited runtimes to most commonly-used (Python 3.12/3.13, Node.js 24.x)
 5. **Parameterized Configuration**: Environment-specific values in parameter files, not hardcoded
 6. **CommaDelimitedList Parameters**: Use CloudFormation's CommaDelimitedList type for multi-value parameters (VPC subnets, security groups, Lambda Layer ARNs)
 7. **Conditional VPC Configuration**: VPC only configured when EnableVPC=true AND both subnet and security group IDs are non-empty
