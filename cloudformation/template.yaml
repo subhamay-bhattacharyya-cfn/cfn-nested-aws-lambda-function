@@ -1,0 +1,664 @@
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: 'Nested CloudFormation template to create a Lambda function with flexible configuration for runtime, environment variables, layers, and VPC settings'
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project and Naming
+        Parameters:
+          - ProjectName
+          - LambdaFunctionBaseName
+          - LambdaFunctionDescription
+          - Environment
+          - CiSuffix
+      - Label:
+          default: Runtime and Code
+        Parameters:
+          - Runtime
+          - Handler
+          - S3Bucket
+          - S3Key
+          - S3ObjectVersion
+          - InlineCode
+      - Label:
+          default: Function Sizing
+        Parameters:
+          - MemorySize
+          - Timeout
+          - ReservedConcurrentExecutions
+          - EphemeralStorage
+      - Label:
+          default: Environment and Logging
+        Parameters:
+          - EnvironmentNameValue
+          - LogLevelValue
+          - CustomNameValue
+          - LambdaLogGroup
+      - Label:
+          default: IAM
+        Parameters:
+          - IAMRoleArn
+      - Label:
+          default: VPC and Layers
+        Parameters:
+          - LambdaLayerArns
+          - EnableVPC
+          - VPCSubnetIds
+          - VPCSecurityGroupIds
+      - Label:
+          default: Dead Letter Queue
+        Parameters:
+          - EnableDeadLetterQueue
+          - DeadLetterQueueArn
+      - Label:
+          default: Kinesis Event Source
+        Parameters:
+          - CreateKinesisStream
+          - KinesisStreamArn
+          - KinesisShardCount
+          - KinesisRetentionPeriodHours
+          - KinesisStartingPosition
+          - KinesisBatchSize
+      - Label:
+          default: SQS Event Source
+        Parameters:
+          - CreateSqsQueue
+          - SqsQueueArn
+          - SqsVisibilityTimeout
+          - SqsBatchSize
+    ParameterLabels:
+      ProjectName:
+        default: Project name
+      LambdaFunctionBaseName:
+        default: Function base name
+      LambdaFunctionDescription:
+        default: Function description
+      Environment:
+        default: Environment
+      CiSuffix:
+        default: CI/CD suffix
+      Runtime:
+        default: Runtime
+      Handler:
+        default: Handler
+      S3Bucket:
+        default: Code S3 bucket
+      S3Key:
+        default: Code S3 key
+      S3ObjectVersion:
+        default: Code S3 object version
+      InlineCode:
+        default: Inline code
+      MemorySize:
+        default: Memory (MB)
+      Timeout:
+        default: Timeout (seconds)
+      ReservedConcurrentExecutions:
+        default: Reserved concurrency
+      EphemeralStorage:
+        default: Ephemeral storage (MB)
+      EnvironmentNameValue:
+        default: ENVIRONMENT value
+      LogLevelValue:
+        default: LOG_LEVEL value
+      CustomNameValue:
+        default: CUSTOM value
+      LambdaLogGroup:
+        default: Log group name
+      IAMRoleArn:
+        default: Execution role ARN
+      LambdaLayerArns:
+        default: Layer ARNs
+      EnableVPC:
+        default: Enable VPC
+      VPCSubnetIds:
+        default: VPC subnet IDs
+      VPCSecurityGroupIds:
+        default: VPC security group IDs
+      EnableDeadLetterQueue:
+        default: Enable dead letter queue
+      DeadLetterQueueArn:
+        default: Dead letter queue ARN
+      CreateKinesisStream:
+        default: Create Kinesis stream
+      KinesisStreamArn:
+        default: Existing Kinesis stream ARN
+      KinesisShardCount:
+        default: Kinesis shard count
+      KinesisRetentionPeriodHours:
+        default: Kinesis retention (hours)
+      KinesisStartingPosition:
+        default: Kinesis starting position
+      KinesisBatchSize:
+        default: Kinesis batch size
+      CreateSqsQueue:
+        default: Create SQS queue
+      SqsQueueArn:
+        default: Existing SQS queue ARN
+      SqsVisibilityTimeout:
+        default: SQS visibility timeout (seconds)
+      SqsBatchSize:
+        default: SQS batch size
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: 'cfn-nested'
+    Description: Project name to use as a function prefix
+    MinLength: 1
+    MaxLength: 20
+    AllowedPattern: "^[a-z0-9-]+$"
+    ConstraintDescription: Project name must be lowercase letters, numbers, and hyphens only
+
+  LambdaFunctionBaseName:
+    Type: String
+    Default: 'lambda-function'
+    Description: Base name for the Lambda function (environment and region will be appended)
+
+  LambdaFunctionDescription:
+    Type: String
+    Default: ''
+    MaxLength: 256
+    ConstraintDescription: Lambda function description must be 256 characters or fewer
+    Description: Optional description of the Lambda function (leave empty to omit; maximum 256 characters)
+    
+  Environment:
+    Type: String
+    Default: 'devl'
+    Description: Deployment environment for the Lambda function
+    AllowedValues: [devl, test, prod]
+
+  Runtime:
+    Type: String
+    Default: 'python3.12'
+    Description: Lambda function runtime
+    AllowedValues:
+      - python3.13
+      - python3.12
+      - nodejs24.x
+
+  Handler:
+    Type: String
+    Default: 'lambda_function.handler'
+    Description: Lambda function handler (e.g., index.handler for Node.js, lambda_function.lambda_handler for Python)
+    MinLength: 1
+
+  S3Bucket:
+    Type: String
+    Default: ''
+    Description: S3 bucket containing the Lambda function code (leave empty to use inline boilerplate code)
+
+  S3Key:
+    Type: String
+    Default: ''
+    Description: S3 key for the Lambda function code (e.g., lambda-code.zip) (leave empty to use inline boilerplate code)
+
+  S3ObjectVersion:
+    Type: String
+    Default: ''
+    Description: Optional S3 object version ID for the Lambda function code
+
+  InlineCode:
+    Type: String
+    Default: |
+      """
+      AWS Lambda boilerplate template (event-source agnostic).
+
+      Entry point : lambda_function.handler   (set the handler to "lambda_function.handler")
+      Runtime     : Python 3.12 (standard library + boto3, which the runtime provides)
+
+      The handler passes the raw event to process_event() and does not assume a
+      trigger type. Add parsing for your own event shape inside process_event().
+      Replace the TODO sections with your business logic.
+      """
+
+      import json
+      import logging
+      import os
+      from typing import Any, Dict
+
+      # ---------------------------------------------------------------------------
+      # Configuration
+      # ---------------------------------------------------------------------------
+      LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+
+      # Optional JSON blob in one env var, e.g. APP_CONFIG='{"TABLE_NAME": "my-table"}'
+      APP_CONFIG: Dict[str, Any] = json.loads(os.environ.get("APP_CONFIG", "{}"))
+
+      logger = logging.getLogger()
+      logger.setLevel(LOG_LEVEL)
+
+      # Create SDK clients once per container, outside the handler, so warm
+      # invocations reuse them. Example:
+      # import boto3
+      # client = boto3.client("<service>")
+
+
+      # ---------------------------------------------------------------------------
+      # Business logic (TODO: replace)
+      # ---------------------------------------------------------------------------
+      def process_event(event: Any, context: Any) -> Any:
+          """
+          Core logic. Receives the raw event exactly as Lambda delivers it.
+          TODO: parse the event shape you expect and do the work.
+
+          Return any JSON-serializable value. Raise an exception to signal failure;
+          the invoking service decides what to do with it (retry, DLQ, or error).
+          """
+          logger.info("Received event with keys: %s", list(event.keys()) if isinstance(event, dict) else type(event).__name__)
+          return {"message": "ok"}
+
+
+      # ---------------------------------------------------------------------------
+      # Entry point
+      # ---------------------------------------------------------------------------
+      def handler(event: Any, context: Any) -> Any:
+          """
+          Lambda entry point. Logs the request ID, delegates to process_event(),
+          and lets exceptions propagate so the trigger's normal retry behavior applies.
+          """
+          request_id = getattr(context, "aws_request_id", "local")
+          logger.info("Request %s started", request_id)
+
+          result = process_event(event, context)
+
+          logger.info("Request %s finished", request_id)
+          return result
+    Description: Python boilerplate code for Lambda function (used if S3Bucket is empty)
+
+  MemorySize:
+    Type: Number
+    Default: 128
+    MinValue: 128
+    MaxValue: 10240
+    Description: Memory allocated to the Lambda function (128 MB to 10,240 MB)
+
+  Timeout:
+    Type: Number
+    Default: 30
+    MinValue: 1
+    MaxValue: 900
+    Description: Function timeout in seconds (1 to 900)
+
+  ReservedConcurrentExecutions:
+    Type: Number
+    Default: -1
+    Description: Reserved concurrent executions (-1 means no reservation, or specify a positive number)
+
+  EnvironmentNameValue:
+    Type: String
+    Default: development
+    Description: Value for ENVIRONMENT variable
+
+  LogLevelValue:
+    Type: String
+    Default: INFO
+    AllowedValues: [DEBUG, INFO, WARN, ERROR]
+    Description: Value for LOG_LEVEL variable
+
+  LambdaLogGroup:
+    Type: String
+    Description: CloudWatch Log Group name for Lambda function (must be created externally)
+    Default: ''
+
+  LambdaLayerArns:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Comma-delimited list of Lambda Layer ARNs to attach to the function
+
+  EnableVPC:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Enable VPC configuration for Lambda function
+
+  VPCSubnetIds:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Comma-delimited list of VPC subnet IDs (required if EnableVPC is true)
+
+  VPCSecurityGroupIds:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Comma-delimited list of VPC security group IDs (required if EnableVPC is true)
+
+  EphemeralStorage:
+    Type: Number
+    Default: 512
+    MinValue: 512
+    MaxValue: 10240
+    Description: Ephemeral storage available at /tmp in MB (512 MB to 10,240 MB)
+
+  EnableDeadLetterQueue:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Enable Dead Letter Queue for failed async invocations
+
+  DeadLetterQueueArn:
+    Type: String
+    Default: ''
+    Description: ARN of SQS queue or SNS topic for failed async invocations (required if EnableDeadLetterQueue is true)
+
+  CreateKinesisStream:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Create a Kinesis Data Stream in this stack to use as the event source (uses KinesisStreamArn if false)
+
+  KinesisStreamArn:
+    Type: String
+    Default: 'arn:aws:kinesis:us-east-1:123456789012:stream/placeholder'
+    Description: ARN of an existing Kinesis stream to use as an event source (ignored if CreateKinesisStream is true; leave at the placeholder default to skip the event source mapping)
+
+  KinesisShardCount:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    Description: Number of shards for the Kinesis Data Stream created by this stack
+
+  KinesisRetentionPeriodHours:
+    Type: Number
+    Default: 24
+    MinValue: 24
+    MaxValue: 8760
+    Description: Data retention period in hours for the Kinesis Data Stream created by this stack (24 to 8,760)
+
+  KinesisStartingPosition:
+    Type: String
+    Default: 'LATEST'
+    AllowedValues: [TRIM_HORIZON, LATEST]
+    Description: Starting position for reading from the Kinesis stream
+
+  KinesisBatchSize:
+    Type: Number
+    Default: 100
+    MinValue: 1
+    MaxValue: 10000
+    Description: Maximum number of records to read per Kinesis batch (1 to 10,000)
+
+  CreateSqsQueue:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Create an SQS queue in this stack to use as the event source (uses SqsQueueArn if false)
+
+  SqsQueueArn:
+    Type: String
+    Default: 'arn:aws:sqs:us-east-1:123456789012:placeholder'
+    Description: ARN of an existing SQS queue to use as an event source (ignored if CreateSqsQueue is true; leave at the placeholder default to skip the event source mapping)
+
+  SqsVisibilityTimeout:
+    Type: Number
+    Default: 180
+    MinValue: 0
+    MaxValue: 43200
+    Description: Visibility timeout in seconds for the SQS queue created by this stack (must be greater than or equal to Timeout; AWS recommends six times Timeout)
+
+  SqsBatchSize:
+    Type: Number
+    Default: 10
+    MinValue: 1
+    MaxValue: 10000
+    Description: Maximum number of messages to read per SQS batch (1 to 10,000)
+
+  CustomNameValue:
+    Type: String
+    Default: ''
+    Description: Optional value for the CUSTOM environment variable (leave empty to omit the variable)
+
+  IAMRoleArn:
+    Type: String
+    Default: 'arn:aws:iam::123456789012:role/lambda-execution-role'
+    AllowedPattern: "^arn:(aws[a-zA-Z-]*)?:iam::\\d{12}:role/?[a-zA-Z_0-9+=,.@\\-_/]+$"
+    ConstraintDescription: Must be a valid IAM role ARN (e.g., arn:aws:iam::123456789012:role/lambda-execution-role)
+    Description: ARN of IAM role for Lambda function execution (required if CiSuffix is empty; auto-created if CiSuffix is provided; ignored if CiSuffix is provided)
+
+  CiSuffix:
+    Type: String
+    Default: ''
+    Description: Optional suffix for CI/CD deployments (appended to function name with hyphen)
+    AllowedPattern: "^[a-z0-9-]*$"
+    ConstraintDescription: CiSuffix must be lowercase letters, numbers, and hyphens only
+    
+Conditions:
+  HasS3Bucket: !Not [!Equals [!Ref S3Bucket, ""]]
+  HasS3Key: !Not [!Equals [!Ref S3Key, ""]]
+  HasS3ObjectVersion: !Not [!Equals [!Ref S3ObjectVersion, ""]]
+  HasCiSuffix: !Not [!Equals [!Ref CiSuffix, ""]]
+  HasLayers: !Not [!Equals [!Select [0, !Ref LambdaLayerArns], ""]]
+  EnableVPCConfig: !Equals [!Ref EnableVPC, 'true']
+  HasVPCSubnets: !Not [!Equals [!Select [0, !Ref VPCSubnetIds], ""]]
+  HasVPCSecurityGroups: !Not [!Equals [!Select [0, !Ref VPCSecurityGroupIds], ""]]
+  ConfigureVPC: !And
+    - !Condition EnableVPCConfig
+    - !Condition HasVPCSubnets
+    - !Condition HasVPCSecurityGroups
+  EnableDLQConfig: !Equals [!Ref EnableDeadLetterQueue, 'true']
+  HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrentExecutions, -1]]
+  ConfigureLogging: !Not [!Equals [!Ref LambdaLogGroup, ""]]
+  CreateKinesisStreamConfig: !Equals [!Ref CreateKinesisStream, 'true']
+  UseExistingKinesisStream: !And
+    - !Not [!Condition CreateKinesisStreamConfig]
+    - !Not [!Equals [!Ref KinesisStreamArn, 'arn:aws:kinesis:us-east-1:123456789012:stream/placeholder']]
+  HasKinesisEventSource: !Or
+    - !Condition CreateKinesisStreamConfig
+    - !Condition UseExistingKinesisStream
+  CreateSqsQueueConfig: !Equals [!Ref CreateSqsQueue, 'true']
+  UseExistingSqsQueue: !And
+    - !Not [!Condition CreateSqsQueueConfig]
+    - !Not [!Equals [!Ref SqsQueueArn, 'arn:aws:sqs:us-east-1:123456789012:placeholder']]
+  HasSqsEventSource: !Or
+    - !Condition CreateSqsQueueConfig
+    - !Condition UseExistingSqsQueue
+  HasCustomNameValue: !Not [!Equals [!Ref CustomNameValue, ""]]
+  HasLambdaFunctionDescription: !Not [!Equals [!Ref LambdaFunctionDescription, ""]]
+
+Resources:
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Condition: HasCiSuffix
+    Metadata:
+      aws:cloudformation:Context:
+        why: Auto-creates a Lambda execution role with basic permissions for CI/CD deployments (ephemeral, deleted with stack)
+    Properties:
+      RoleName: !Sub '${ProjectName}-${LambdaFunctionBaseName}-${Environment}-role-${CiSuffix}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      # Event source policies are added only when the matching event source is configured
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - !If [HasKinesisEventSource, arn:aws:iam::aws:policy/service-role/AWSLambdaKinesisExecutionRole, !Ref 'AWS::NoValue']
+        - !If [HasSqsEventSource, arn:aws:iam::aws:policy/service-role/AWSLambdaSQSQueueExecutionRole, !Ref 'AWS::NoValue']
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  LambdaFunction:
+    Type: AWS::Lambda::Function
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Metadata:
+      aws:cloudformation:Context:
+        why: Creates a Lambda function with flexible configuration supporting dual deployment modes (S3-based or inline boilerplate code), optional VPC integration for database access, DLQ for async failures, Lambda Layers, and CloudWatch Logs integration
+    Properties:
+      FunctionName: !If
+        - HasCiSuffix
+        - !Sub '${ProjectName}-${LambdaFunctionBaseName}-${Environment}-${AWS::Region}-${CiSuffix}'
+        - !Sub '${ProjectName}-${LambdaFunctionBaseName}-${Environment}-${AWS::Region}'
+      Description: !If [HasLambdaFunctionDescription, !Ref LambdaFunctionDescription, !Ref 'AWS::NoValue']
+      Runtime: !Ref Runtime
+      Handler: !Ref Handler
+      Role: !If
+        - HasCiSuffix
+        - !GetAtt LambdaExecutionRole.Arn
+        - !Ref IAMRoleArn
+      Code: !If
+        - HasS3Bucket
+        - S3Bucket: !Ref S3Bucket
+          S3Key: !If [HasS3Key, !Ref S3Key, !Ref 'AWS::NoValue']
+          S3ObjectVersion: !If [HasS3ObjectVersion, !Ref S3ObjectVersion, !Ref 'AWS::NoValue']
+        - ZipFile: !Ref InlineCode
+      MemorySize: !Ref MemorySize
+      Timeout: !Ref Timeout
+      ReservedConcurrentExecutions: !If [HasReservedConcurrency, !Ref ReservedConcurrentExecutions, !Ref 'AWS::NoValue']
+      EphemeralStorage:
+        Size: !Ref EphemeralStorage
+      Layers: !If [HasLayers, !Ref LambdaLayerArns, !Ref 'AWS::NoValue']
+      VpcConfig: !If
+        - ConfigureVPC
+        - SubnetIds: !Ref VPCSubnetIds
+          SecurityGroupIds: !Ref VPCSecurityGroupIds
+        - !Ref 'AWS::NoValue'
+      DeadLetterConfig: !If
+        - EnableDLQConfig
+        - TargetArn: !Ref DeadLetterQueueArn
+        - !Ref 'AWS::NoValue'
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref EnvironmentNameValue
+          LOG_LEVEL: !Ref LogLevelValue
+          CUSTOM: !If [HasCustomNameValue, !Ref CustomNameValue, !Ref 'AWS::NoValue']
+      LoggingConfig: !If
+        - ConfigureLogging
+        - LogFormat: JSON
+          LogGroup: !Ref LambdaLogGroup
+        - !Ref 'AWS::NoValue'
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  KinesisStream:
+    Type: AWS::Kinesis::Stream
+    Condition: CreateKinesisStreamConfig
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Metadata:
+      aws:cloudformation:Context:
+        why: Creates a Kinesis Data Stream as the event source for the Lambda function when no existing stream ARN is provided
+    Properties:
+      Name: !If
+        - HasCiSuffix
+        - !Sub '${ProjectName}-${LambdaFunctionBaseName}-${Environment}-${AWS::Region}-${CiSuffix}-stream'
+        - !Sub '${ProjectName}-${LambdaFunctionBaseName}-${Environment}-${AWS::Region}-stream'
+      ShardCount: !Ref KinesisShardCount
+      RetentionPeriodHours: !Ref KinesisRetentionPeriodHours
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  KinesisEventSourceMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Condition: UseExistingKinesisStream
+    Properties:
+      EventSourceArn: !Ref KinesisStreamArn
+      FunctionName: !GetAtt LambdaFunction.Arn
+      StartingPosition: !Ref KinesisStartingPosition
+      BatchSize: !Ref KinesisBatchSize
+      MaximumBatchingWindowInSeconds: 5
+      ParallelizationFactor: 1
+      BisectBatchOnFunctionError: true
+      MaximumRetryAttempts: 3
+      MaximumRecordAgeInSeconds: 3600
+      FunctionResponseTypes:
+        - ReportBatchItemFailures
+      Enabled: true
+
+  CreatedKinesisEventSourceMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Condition: CreateKinesisStreamConfig
+    Properties:
+      EventSourceArn: !GetAtt KinesisStream.Arn
+      FunctionName: !GetAtt LambdaFunction.Arn
+      StartingPosition: !Ref KinesisStartingPosition
+      BatchSize: !Ref KinesisBatchSize
+      MaximumBatchingWindowInSeconds: 5
+      ParallelizationFactor: 1
+      BisectBatchOnFunctionError: true
+      MaximumRetryAttempts: 3
+      MaximumRecordAgeInSeconds: 3600
+      FunctionResponseTypes:
+        - ReportBatchItemFailures
+      Enabled: true
+
+  SqsQueue:
+    Type: AWS::SQS::Queue
+    Condition: CreateSqsQueueConfig
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Metadata:
+      aws:cloudformation:Context:
+        why: Creates an SQS queue as the event source for the Lambda function when no existing queue ARN is provided
+    Properties:
+      QueueName: !If
+        - HasCiSuffix
+        - !Sub '${ProjectName}-${LambdaFunctionBaseName}-${Environment}-${AWS::Region}-${CiSuffix}-queue'
+        - !Sub '${ProjectName}-${LambdaFunctionBaseName}-${Environment}-${AWS::Region}-queue'
+      VisibilityTimeout: !Ref SqsVisibilityTimeout
+      MessageRetentionPeriod: 345600
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  SqsEventSourceMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Condition: UseExistingSqsQueue
+    Properties:
+      EventSourceArn: !Ref SqsQueueArn
+      FunctionName: !GetAtt LambdaFunction.Arn
+      BatchSize: !Ref SqsBatchSize
+      MaximumBatchingWindowInSeconds: 5
+      FunctionResponseTypes:
+        - ReportBatchItemFailures
+      Enabled: true
+
+  CreatedSqsEventSourceMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Condition: CreateSqsQueueConfig
+    Properties:
+      EventSourceArn: !GetAtt SqsQueue.Arn
+      FunctionName: !GetAtt LambdaFunction.Arn
+      BatchSize: !Ref SqsBatchSize
+      MaximumBatchingWindowInSeconds: 5
+      FunctionResponseTypes:
+        - ReportBatchItemFailures
+      Enabled: true
+
+Outputs:
+  FunctionName:
+    Description: Name of the Lambda function
+    Value: !Ref LambdaFunction
+
+  FunctionArn:
+    Description: ARN of the Lambda function
+    Value: !GetAtt LambdaFunction.Arn
+
+  KinesisStreamArn:
+    Condition: CreateKinesisStreamConfig
+    Description: ARN of the Kinesis Data Stream created by this stack
+    Value: !GetAtt KinesisStream.Arn
+
+  SqsQueueArn:
+    Condition: CreateSqsQueueConfig
+    Description: ARN of the SQS queue created by this stack
+    Value: !GetAtt SqsQueue.Arn
+
+  SqsQueueUrl:
+    Condition: CreateSqsQueueConfig
+    Description: URL of the SQS queue created by this stack
+    Value: !Ref SqsQueue

@@ -1,0 +1,15 @@
+{
+  "ProjectName": "cfn-nested",
+  "LambdaFunctionBaseName": "lambda-function",
+  "Environment": "devl",
+  "Runtime": "python3.12",
+  "Handler": "index.handler",
+  "MemorySize": "256",
+  "Timeout": "60",
+  "IAMRoleArn": "arn:aws:iam::123456789012:role/lambda-execution-role",
+  "LambdaLogGroup": "/aws/lambda/cfn-nested-lambda-function-devl-us-east-1",
+  "CreateSqsQueue": "true",
+  "SqsVisibilityTimeout": "60",
+  "SqsBatchSize": "10",
+  "CiSuffix": ""
+}
